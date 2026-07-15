@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>GATTER: HANGAR ASCENT v2.1</title>
+<style>
+:root{--bg:#060b14;--panel:rgba(8,14,24,.84);--line:rgba(255,255,255,.10);--text:#edf4ff;--muted:#97a7be;--blue:#67dcff;--orange:#ffac56;--green:#79f2b2;--red:#ff6d7a;--gold:#ffd67d}
+*{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+.hidden{display:none!important}
+.overlay{position:fixed;inset:0;display:flex;justify-content:center;align-items:center;padding:18px;background:rgba(0,0,0,.44);pointer-events:auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.hud{position:fixed;inset:0;pointer-events:none}
+.top{display:flex;justify-content:space-between;padding:12px;gap:10px}.stats{display:grid;grid-template-columns:repeat(6,minmax(84px,1fr));gap:10px;padding:12px 14px;min-width:min(900px,78vw)}
+.stat b{display:block;font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}.stat span{font-size:19px;font-weight:800}.brand{padding:14px 16px;min-width:260px;text-align:right}.brand strong{display:block;letter-spacing:.1em;font-size:22px}.brand small{color:var(--muted)}
+.bottom{position:fixed;left:12px;bottom:12px;width:min(380px,calc(100vw - 24px));padding:14px;display:grid;gap:10px}.barrow{display:grid;grid-template-columns:68px 1fr 48px;gap:8px;align-items:center}.barrow label{font-size:12px;color:var(--muted)} .bar{height:11px;background:rgba(255,255,255,.08);border-radius:999px;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,var(--orange),#ffd48a)} #shieldFill{background:linear-gradient(90deg,#5ad6ff,#c7f7ff)} #specialFill{background:linear-gradient(90deg,#7ef1b6,#cbffe2)}
+.right{position:fixed;right:12px;bottom:12px;width:min(370px,calc(100vw - 24px));padding:14px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.muted{color:var(--muted)}
+button{border:none;border-radius:14px;padding:11px 15px;font-size:14px;font-weight:800;cursor:pointer;color:#0a1220;background:linear-gradient(180deg,#ffd79a,var(--orange));box-shadow:0 10px 26px rgba(255,165,64,.25)} button.secondary{background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--line);box-shadow:none} button.green{background:linear-gradient(180deg,#c8ffe1,#76f0ae)} button.blue{background:linear-gradient(180deg,#c6f3ff,#5fd8ff)} button.locked{opacity:.48;cursor:not-allowed;filter:grayscale(.6);box-shadow:none}
+.card{padding:22px;width:min(1180px,100%)} .title{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.hangarGrid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;align-items:stretch}.preview{position:relative;min-height:420px;overflow:hidden;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)} .preview img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.05) brightness(.9)} .preview .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,4,8,.16),rgba(2,4,8,.58))}
+.preview .shipLayer{position:absolute;inset:0}.preview .caption{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:8px}
+.infoBox{padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)} .cost{font-size:26px;font-weight:900}.tiny{font-size:12px}
+.upgrades{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}.upgrade{padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04)} .upgrade h4{margin:0 0 6px}.dots{display:flex;gap:4px;margin:6px 0 10px}.dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.14)} .dot.on{background:var(--orange);box-shadow:0 0 12px rgba(255,165,64,.85)}
+.shipTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.shipTab{padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);cursor:pointer}.shipTab.active{outline:2px solid rgba(95,216,255,.75);background:rgba(95,216,255,.08)} .shipTab.lock{opacity:.55}
+.toast{position:fixed;left:50%;top:92px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:rgba(8,14,24,.88);border:1px solid var(--line);font-weight:800;opacity:0;transition:opacity .18s}.toast.show{opacity:1}
+@media (max-width:940px){.hangarGrid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr);min-width:0}.brand{display:none}} @media (max-width:640px){.stats{grid-template-columns:repeat(2,1fr)} .upgrades,.shipTabs{grid-template-columns:1fr}}
+</style></head><body>
+<canvas id="game"></canvas>
+<div class="hud">
+  <div class="top"><div class="panel stats">
+    <div class="stat"><b>Кредиты</b><span id="moneyText">0</span></div><div class="stat"><b>Корабль</b><span id="shipLevelText">I</span></div><div class="stat"><b>Сектор</b><span id="sectorText">1</span></div><div class="stat"><b>Волна</b><span id="waveText">1</span></div><div class="stat"><b>Счёт</b><span id="scoreText">0</span></div><div class="stat"><b>Рекорд</b><span id="recordText">0</span></div>
+  </div><div class="panel brand"><strong>GATTER / HANGAR ASCENT</strong><small id="sectorName">Mondelez sector</small></div></div>
+  <div class="panel bottom">
+    <div class="barrow"><label>Корпус</label><div class="bar"><div class="fill" id="hpFill"></div></div><div id="hpText">0</div></div>
+    <div class="barrow"><label>Щит</label><div class="bar"><div class="fill" id="shieldFill"></div></div><div id="shieldText">0</div></div>
+    <div class="barrow"><label>Спец.</label><div class="bar"><div class="fill" id="specialFill"></div></div><div id="specialText">—</div></div>
+  </div>
+  <div class="panel right"><div class="row"><strong>Задача</strong><button id="openHangarBtn" class="secondary" style="padding:8px 12px;pointer-events:auto">АНГАР [H]</button></div><div id="objectiveText" class="muted" style="margin-top:6px">Запусти миссию из ангара.</div><div id="statusText" style="margin-top:10px;font-weight:700"></div></div>
+</div>
+<div id="toast" class="toast">+100</div>
+
+<div id="hangarOverlay" class="overlay"><div class="panel card">
+  <div class="title">Ангар · покупка и модификации</div>
+  <div class="hangarGrid">
+    <div class="preview"><img class="bg" src="assets/hangar_bg.png" alt="hangar"><div class="shade"></div><div class="shipLayer" id="hangarShipLayer"></div><div class="caption"><div><div id="hangarShipName" style="font-size:30px;font-weight:900"></div><div id="hangarShipRole" class="muted"></div></div><div style="text-align:right"><div class="tiny muted">Кредиты</div><div class="cost" id="hangarMoney">0</div></div></div></div>
+    <div>
+      <div class="shipTabs" id="shipTabs"></div>
+      <div class="infoBox"><div class="row"><div><strong id="selectedShipTitle">Корабль</strong><div class="muted tiny" id="selectedShipDescription"></div></div><div style="text-align:right"><div class="tiny muted">Статус</div><div id="selectedShipStatus" style="font-weight:800"></div></div></div>
+        <div class="row" style="margin-top:12px"><div><div class="tiny muted">Цена следующего корабля</div><div id="unlockPriceText" style="font-weight:800"></div></div><div><button id="buyShipBtn" class="green">КУПИТЬ</button></div></div>
+      </div>
+      <div class="upgrades" id="upgradeList"></div>
+      <div class="row" style="margin-top:14px"><button id="launchBtn" class="blue">ЗАПУСТИТЬ МИССИЮ</button><button id="closeHangarBtn" class="secondary">ЗАКРЫТЬ</button></div>
+      <div class="muted tiny" style="margin-top:10px">Правило B: новый корабль покупается только после полной прокачки предыдущего. Деньги общие, апгрейды у каждого корабля отдельные.</div>
+    </div>
+  </div>
+</div></div>
+
+<div id="messageOverlay" class="overlay hidden"><div class="panel card" style="width:min(740px,100%);text-align:center"><div class="title" id="messageBadge">Сектор</div><h2 id="messageTitle">Заголовок</h2><p id="messageBody" class="muted" style="line-height:1.6"></p><button id="messageBtn">ПРОДОЛЖИТЬ</button></div></div>
+<div id="gameOverOverlay" class="overlay hidden"><div class="panel card" style="width:min(720px,100%);text-align:center"><div class="title">Миссия завершена</div><h2 id="gameOverTitle">Корабль уничтожен</h2><p id="gameOverBody" class="muted"></p><div class="row" style="justify-content:center;margin-top:12px"><button id="retryBtn">В АНГАР</button></div></div></div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'); const DPR=Math.min(devicePixelRatio||1,2); let W=innerWidth,H=innerHeight; function resize(){W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)} addEventListener('resize',resize); resize();
+const $=id=>document.getElementById(id); const ui={money:$('moneyText'),shipLevel:$('shipLevelText'),sector:$('sectorText'),wave:$('waveText'),score:$('scoreText'),record:$('recordText'),sectorName:$('sectorName'),hpFill:$('hpFill'),shieldFill:$('shieldFill'),specialFill:$('specialFill'),hpText:$('hpText'),shieldText:$('shieldText'),specialText:$('specialText'),objective:$('objectiveText'),status:$('statusText'),toast:$('toast'),hangar:$('hangarOverlay'),message:$('messageOverlay'),gameOver:$('gameOverOverlay')};
+const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, TAU=Math.PI*2; const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const mouse={x:0,y:0,down:false}; const keys={}; addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY}); canvas.addEventListener('mousedown',()=>mouse.down=true); addEventListener('mouseup',()=>mouse.down=false); addEventListener('keydown',e=>{keys[e.code]=true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault(); if(e.code==='KeyH') openHangar();}); addEventListener('keyup',e=>keys[e.code]=false);
+const assetPaths={ship1:'assets/ship1.png',ship2:'assets/ship2.png',ship3:'assets/ship3.png',ship4:'assets/ship4.png',enemy1:'assets/enemy1.png',enemy2:'assets/enemy2.png',enemy3:'assets/enemy3.png',enemy4:'assets/enemy4.png',enemy5:'assets/enemy5.png',enemy6:'assets/enemy6.png',star1:'assets/star1.png',star2:'assets/star2.png',star3:'assets/star3.png',star4:'assets/star4.png',hangar:'assets/hangar_bg.png'};
+const assets={}; async function loadImg(src){return new Promise((res,rej)=>{const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src;})} async function bootAssets(){for(const [k,v] of Object.entries(assetPaths)) assets[k]=await loadImg(v)}
+const upgradesMeta={damage:{name:'Урон',max:3,costs:[450,700,1100],desc:'+18% к урону'},hull:{name:'Корпус',max:3,costs:[450,700,1100],desc:'+22% к корпусу'},shield:{name:'Щиты',max:3,costs:[450,700,1100],desc:'+22% к щиту'},weapons:{name:'Пушки',max:3,costs:[550,850,1300],desc:'+1 ствол'},fireRate:{name:'Скорострельность',max:3,costs:[500,780,1200],desc:'+15% темпа'},special:{name:'Особая способность',max:1,costs:[1200],desc:'Открывает Q'}};
+const ships=[
+ {id:1,key:'ship1',name:'Prospect',roman:'I',role:'ветеран-разведчик',price:0,desc:'Старый, но живучий разведчик. Стартовый класс.',base:{speed:270,hp:120,shield:70,damage:12,fireRate:.29,guns:1},scale:.16,star:'star1',sector:'Mondelez sector',theme:['#050c17','#0b1f44','#1b4f93'],ability:'Импульсный разряд',missionWaves:3,bossAsset:'enemy2',enemyCycle:['enemy1','enemy4']},
+ {id:2,key:'ship2',name:'Zenith',roman:'II',role:'тяжёлый ударный корабль',price:7000,desc:'Больше корпуса и огневой мощи.',base:{speed:250,hp:165,shield:95,damage:18,fireRate:.25,guns:2},scale:.17,star:'star2',sector:'Aerostar sector',theme:['#090c14','#31354a','#7d6f5e'],ability:'Ракетный шквал',missionWaves:3,bossAsset:'enemy3',enemyCycle:['enemy2','enemy4']},
+ {id:3,key:'ship3',name:'Vektor',roman:'III',role:'флагман прорыва',price:19000,desc:'Быстрый, плотный и злой флагман.',base:{speed:285,hp:205,shield:125,damage:24,fireRate:.21,guns:3},scale:.19,star:'star3',sector:'Kent sector',theme:['#130714','#421631','#2a52c9'],ability:'Щитовой форсаж',missionWaves:4,bossAsset:'enemy5',enemyCycle:['enemy3','enemy5','enemy4']},
+ {id:4,key:'ship4',name:'Citadel',roman:'IV',role:'сверхтяжёлый командный корабль',price:45000,desc:'Максимальный класс. Здесь ждёт финальный босс.',base:{speed:235,hp:290,shield:180,damage:34,fireRate:.185,guns:4},scale:.21,star:'star4',sector:'SPLAT sector',theme:['#081018','#11335d','#d0f3ff'],ability:'Овердрайв',missionWaves:4,bossAsset:'enemy6',enemyCycle:['enemy5','enemy6']}
+];
+function blankUpgrades(){const o={}; for(const [k,m] of Object.entries(upgradesMeta)) o[k]=0; return o}
+const defaultSave={money:0,owned:[true,false,false,false],selected:0,record:0,shipUpgrades:[blankUpgrades(),blankUpgrades(),blankUpgrades(),blankUpgrades()],sectorClears:[false,false,false,false]};
+function loadSave(){try{const raw=localStorage.getItem('gatterHangarSave'); if(!raw) return structuredClone(defaultSave); const s=JSON.parse(raw); return Object.assign(structuredClone(defaultSave),s)}catch(e){return structuredClone(defaultSave)}}
+function persist(){try{localStorage.setItem('gatterHangarSave',JSON.stringify(save))}catch(e){}}
+let save=loadSave(); let hangarIndex=save.selected||0; let missionSerial=0; let game,player,enemies=[],bullets=[],enemyBullets=[],particles=[],moneyBursts=[],stars=[],messageAction=null;
+function resetWorld(){enemies=[];bullets=[];enemyBullets=[];particles=[];moneyBursts=[]; stars=Array.from({length:160},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(.5,2.2),z:rand(.2,1.1)}))}
+function makeGame(){return {mode:'hangar',selectedShip:save.selected||0,wave:0,score:0,missionReward:0,starCharge:.15,transition:null,missionDone:false,finalBoss:false,status:'',t:0,session:0,waveActive:false,pendingSpawns:0}}
+function currentShipData(idx=game.selectedShip){return ships[idx]}
+function shipUpgrades(idx){return save.shipUpgrades[idx]}
+function allMaxed(idx){const u=save.shipUpgrades[idx]; return Object.keys(upgradesMeta).every(k=>u[k]>=upgradesMeta[k].max)}
+function canBuyShip(idx){ if(save.owned[idx]) return false; if(idx===0) return true; return save.owned[idx-1] && allMaxed(idx-1) && save.money >= ships[idx].price; }
+function canSeeShip(idx){ return idx===0 || save.owned[idx] || save.owned[idx-1]; }
+function applyStats(shipIdx){const s=ships[shipIdx],u=save.shipUpgrades[shipIdx]; const base=s.base; const p={speed:base.speed*(1+u.weapons*.03),maxHp:Math.round(base.hp*(1+.22*u.hull)),maxShield:Math.round(base.shield*(1+.22*u.shield)),damage:base.damage*(1+.18*u.damage),fireRate:base.fireRate*Math.pow(.85,u.fireRate),guns:base.guns+u.weapons,specialUnlocked:u.special>0}; return p}
+function spawnPlayer(){const s=currentShipData(); const st=applyStats(game.selectedShip); player={x:W*.22,y:H*.58,vx:0,vy:0,angle:0,fireTimer:0,abilityCd:0,abilityMax:10+s.id*1.6,invuln:0,boost:0,stats:st,hp:st.maxHp,shield:st.maxShield,sprite:assets[s.key],scale:s.scale,specialName:s.ability};}
+function openMessage(title,body,badge,cb){$('messageTitle').textContent=title; $('messageBody').textContent=body; $('messageBadge').textContent=badge; ui.message.classList.remove('hidden'); messageAction=cb}
+$('messageBtn').onclick=()=>{ui.message.classList.add('hidden'); if(messageAction) messageAction()};
+function openHangar(){ if(game && game.mode!=='hangar'){ game.modeBeforeHangar=game.mode; game.mode='hangar'; } ui.hangar.classList.remove('hidden'); renderHangar()} function closeHangar(){ui.hangar.classList.add('hidden'); if(game&&game.mode==='hangar') game.mode=game.modeBeforeHangar||'idle'}
+$('openHangarBtn').onclick=openHangar; $('closeHangarBtn').onclick=closeHangar;
+function initMission(){ui.hangar.classList.add('hidden'); game=makeGame(); game.session=++missionSerial; game.selectedShip=save.selected; game.mode='brief'; game.wave=0; game.waveActive=false; game.pendingSpawns=0; game.score=0; game.missionReward=0; game.starCharge=.12; game.finalBoss=false; resetWorld(); spawnPlayer(); const s=currentShipData(); openMessage(`${s.name} — ${s.sector}`,`Цель: зачистить ${s.missionWaves} волны${s.id===4?' и уничтожить финального босса':''}. Звезда будет разгораться по мере прогресса, а в конце корабль уйдёт в гиперпрыжок.`, 'Брифинг', ()=>startNextWave()) }
+$('launchBtn').onclick=()=>{ if(!save.owned[hangarIndex]) return; save.selected=hangarIndex; persist(); initMission(); };
+$('buyShipBtn').onclick=()=>{ if(canBuyShip(hangarIndex)){ save.money -= ships[hangarIndex].price; save.owned[hangarIndex]=true; persist(); toast(`Куплен корабль ${ships[hangarIndex].name}`); renderHangar(); updateUI(); }};
+function upgradeCost(shipIdx,key){const tier=save.shipUpgrades[shipIdx][key]; const meta=upgradesMeta[key]; return meta.costs[Math.min(tier,meta.costs.length-1)] + (shipIdx*140)}
+function buyUpgrade(shipIdx,key){ if(!save.owned[shipIdx]) return; const tier=save.shipUpgrades[shipIdx][key], meta=upgradesMeta[key]; if(tier>=meta.max) return; const cost=upgradeCost(shipIdx,key); if(save.money<cost) return; save.money-=cost; save.shipUpgrades[shipIdx][key]++; persist(); renderHangar(); updateUI(); toast(`${meta.name} улучшено`) }
+function renderHangar(){ui.hangar.classList.remove('hidden'); $('hangarMoney').textContent=Math.floor(save.money); const s=ships[hangarIndex]; $('hangarShipName').textContent=`${s.name} / Класс ${s.roman}`; $('hangarShipRole').textContent=s.role + ' · ' + s.sector; $('selectedShipTitle').textContent=`${s.name} — ${s.ability}`; $('selectedShipDescription').textContent=s.desc; const status=save.owned[hangarIndex] ? 'Доступен' : (canBuyShip(hangarIndex)?'Можно купить':'Заблокирован'); $('selectedShipStatus').textContent=status; $('unlockPriceText').textContent=hangarIndex===0 ? 'Стартовый корабль' : `${ships[hangarIndex].price.toLocaleString('ru-RU')} кредитов`; const buyBtn=$('buyShipBtn'); if(save.owned[hangarIndex]||hangarIndex===0){buyBtn.textContent='КУПЛЕН'; buyBtn.className='secondary locked'; buyBtn.disabled=true}else if(canBuyShip(hangarIndex)){buyBtn.textContent='КУПИТЬ'; buyBtn.className='green'; buyBtn.disabled=false}else{buyBtn.textContent='НЕДОСТУПНО'; buyBtn.className='secondary locked'; buyBtn.disabled=true}
+ $('launchBtn').disabled=!save.owned[hangarIndex]; $('launchBtn').className=save.owned[hangarIndex]?'blue':'secondary locked';
+ $('shipTabs').innerHTML=ships.map((sh,i)=>`<div class="shipTab ${i===hangarIndex?'active':''} ${save.owned[i]?'':'lock'}" data-i="${i}"><div style="font-weight:800">${sh.roman}</div><div class="tiny ${save.owned[i]?'':'muted'}">${save.owned[i]?sh.name:'LOCKED'}</div></div>`).join(''); document.querySelectorAll('.shipTab').forEach(el=>el.onclick=()=>{hangarIndex=+el.dataset.i; renderHangar()});
+ $('upgradeList').innerHTML=Object.entries(upgradesMeta).map(([key,m])=>{const tier=save.shipUpgrades[hangarIndex][key],max=m.max,cost=tier<max?upgradeCost(hangarIndex,key):0; const owned=save.owned[hangarIndex]; const can=owned && tier<max && save.money>=cost; return `<div class="upgrade"><h4>${m.name}</h4><div class="muted tiny">${m.desc}</div><div class="dots">${Array.from({length:max},(_,i)=>`<div class="dot ${i<tier?'on':''}"></div>`).join('')}</div><div class="row"><div class="tiny muted">${tier>=max?'Макс':cost+' кр.'}</div><button class="${can?'':'secondary '+(owned?'':'locked')}" data-up="${key}" ${can?'':'disabled'}>${tier>=max?'ГОТОВО':'УЛУЧШИТЬ'}</button></div></div>`}).join(''); document.querySelectorAll('#upgradeList button[data-up]').forEach(btn=>btn.onclick=()=>buyUpgrade(hangarIndex,btn.dataset.up));
+ const layer=$('hangarShipLayer'); layer.innerHTML=''; const ship=document.createElement('img'); ship.src=assetPaths[s.key]; ship.style.position='absolute'; ship.style.left='50%'; ship.style.top='48%'; ship.style.transform='translate(-50%,-50%)'; ship.style.width=(s.id<3?'74%':s.id===3?'68%':'60%'); ship.style.filter='drop-shadow(0 18px 34px rgba(0,0,0,.55)) drop-shadow(0 0 26px rgba(95,216,255,.18))'; layer.appendChild(ship); if(!save.owned[hangarIndex]){ const tag=document.createElement('div'); tag.textContent=canBuyShip(hangarIndex)?'ГОТОВ К ПОКУПКЕ':'ЗАБЛОКИРОВАН'; tag.style.cssText='position:absolute;top:18px;right:18px;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:white;font-weight:800;border:1px solid rgba(255,255,255,.12)'; layer.appendChild(tag)} }
+function toast(t){ui.toast.textContent=t; ui.toast.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>ui.toast.classList.remove('show'),1400)}
+function spawnWave(){
+ const s=currentShipData();
+ if(game.waveActive || game.wave>=s.missionWaves || game.mode==='transition' || game.mode==='gameover') return;
+ game.wave++;
+ game.waveActive=true;
+ game.finalBoss=false;
+ const waveCount=4+game.wave*2+s.id;
+ const hasBoss=game.wave===s.missionWaves;
+ const session=game.session;
+ game.pendingSpawns=waveCount+(hasBoss?1:0);
+ game.mode='play';
+ game.status=`Волна ${game.wave}/${s.missionWaves}${hasBoss?' · Босс':''}`;
+ ui.objective.textContent=`Уничтожь противников. Волна ${game.wave} из ${s.missionWaves}.`;
+ const cycle=s.enemyCycle;
+ for(let i=0;i<waveCount;i++){
+   const asset=cycle[i%cycle.length];
+   setTimeout(()=>{
+     if(!game || game.session!==session || game.mode==='gameover' || game.mode==='transition') return;
+     enemies.push(makeEnemy(asset,false));
+     game.pendingSpawns=Math.max(0,game.pendingSpawns-1);
+   }, i*230);
+ }
+ if(hasBoss){
+   setTimeout(()=>{
+     if(!game || game.session!==session || game.mode==='gameover' || game.mode==='transition') return;
+     const bossKey=s.id===4?'enemy6':s.bossAsset;
+     enemies.push(makeEnemy(bossKey,true));
+     game.finalBoss=true;
+     game.pendingSpawns=Math.max(0,game.pendingSpawns-1);
+     game.status=`Волна ${game.wave}/${s.missionWaves} · Босс`;
+   }, waveCount*230+600);
+ }
+}
+function startNextWave(){
+ if(!game || game.mode==='transition' || game.mode==='gameover') return;
+ game.mode='play';
+ spawnWave();
+}
+function makeEnemy(assetKey,isBoss=false){const img=assets[assetKey]; const ex=W+rand(60,240); let ey=rand(90,H-90); for(let tries=0;tries<10;tries++){ const tooClose=enemies.some(e=>Math.abs(e.y-ey)<70 && Math.abs(e.x-ex)<180); if(!tooClose) break; ey=rand(90,H-90); } const index={'enemy1':1,'enemy2':2,'enemy3':3,'enemy4':4,'enemy5':5,'enemy6':6}[assetKey]; const data=[null,{hp:38,spd:95,damage:14,scale:.16,score:90,type:'drone'},{hp:62,spd:82,damage:18,scale:.17,score:130,type:'fighter'},{hp:110,spd:58,damage:24,scale:.23,score:230,type:'heavy'},{hp:46,spd:125,damage:13,scale:.15,score:120,type:'interceptor'},{hp:170,spd:66,damage:28,scale:.20,score:360,type:'elite'},{hp:260,spd:56,damage:34,scale:.24,score:520,type:'boss'}][index]; const mul=isBoss?(index===6?5.2:2.2):1; return {asset:img,key:assetKey,x:ex,y:ey,vx:0,vy:0,angle:Math.PI,scale:data.scale*(isBoss?1.18:1),hp:data.hp*mul,maxHp:data.hp*mul,speed:data.spd*(isBoss?.86:1),damage:data.damage*(isBoss?1.35:1),score:Math.round(data.score*mul),type:data.type,isBoss,fireTimer:rand(.4,1.6),hit:0,shadow:1}; }
+function shootPlayer(){ if(player.fireTimer>0) return; player.fireTimer=player.stats.fireRate; const n=player.stats.guns; for(let i=0;i<n;i++){const off=(i-(n-1)/2)*14; const a=player.angle; const px=player.x+Math.cos(a+Math.PI/2)*off; const py=player.y+Math.sin(a+Math.PI/2)*off; bullets.push({x:px,y:py,vx:Math.cos(a)*820,vy:Math.sin(a)*820,damage:player.stats.damage,r:4,life:1.25,pierce:Math.max(0,n-3),color:'#ffcb7c'}); for(let k=0;k<3;k++) particles.push({x:px,y:py,vx:Math.cos(a)*rand(80,180)+rand(-30,30),vy:Math.sin(a)*rand(80,180)+rand(-30,30),life:.3,max:.3,size:rand(2,5),color:'#ffc670'}) } }
+function useSpecial(){ if(!player.stats.specialUnlocked||player.abilityCd>0) return; const s=currentShipData(); player.abilityCd=player.abilityMax; if(s.id===1){ for(const e of enemies){ if(dist(e,player)<190){ e.hp-=60+player.stats.damage*1.8; e.vx+=(e.x-player.x)*.5; e.vy+=(e.y-player.y)*.5; } } for(let i=0;i<42;i++) particles.push({x:player.x,y:player.y,vx:Math.cos(i/42*TAU)*rand(100,340),vy:Math.sin(i/42*TAU)*rand(100,340),life:.9,max:.9,size:rand(3,7),color:'#73ddff'}); toast('Импульсный разряд'); }
+ else if(s.id===2){ const targets=[...enemies].sort((a,b)=>dist(a,player)-dist(b,player)).slice(0,6); targets.forEach(t=>bullets.push({x:player.x,y:player.y,vx:0,vy:0,target:t,homing:true,damage:52+player.stats.damage,r:6,life:3,color:'#87ffbd'})); toast('Ракетный шквал') }
+ else if(s.id===3){ player.invuln=3; player.shield=Math.min(player.stats.maxShield,player.shield+player.stats.maxShield*.55); for(const e of enemies){ if(dist(e,player)<220) e.hp-=90+player.stats.damage; } toast('Щитовой форсаж') }
+ else { player.boost=4; toast('Овердрайв') } }
+function updatePlayer(dt){const mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0), my=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0); let len=Math.hypot(mx,my)||1; player.vx=lerp(player.vx,mx/len*player.stats.speed,0.14); player.vy=lerp(player.vy,my/len*player.stats.speed,0.14); player.x=clamp(player.x+player.vx*dt,70,W-70); player.y=clamp(player.y+player.vy*dt,70,H-70); player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x); player.fireTimer=Math.max(0,player.fireTimer-dt); player.abilityCd=Math.max(0,player.abilityCd-dt); player.invuln=Math.max(0,player.invuln-dt); player.boost=Math.max(0,player.boost-dt); if((mouse.down||keys.Space)&&game.mode==='play') shootPlayer(); if(keys.KeyQ&&!keys._q){keys._q=1; if(game.mode==='play') useSpecial()} if(!keys.KeyQ) keys._q=0; player.shield=Math.min(player.stats.maxShield,player.shield+8*dt); }
+function hurtPlayer(d){ if(player.invuln>0) return; let rest=d; if(player.shield>0){const take=Math.min(rest,player.shield); player.shield-=take; rest-=take} if(rest>0) player.hp-=rest; player.invuln=.25; for(let i=0;i<16;i++) particles.push({x:player.x,y:player.y,vx:Math.cos(rand(0,TAU))*rand(40,180),vy:Math.sin(rand(0,TAU))*rand(40,180),life:rand(.22,.55),max:.55,size:rand(2,5),color:'#ff7d86'}); if(player.hp<=0) missionFail() }
+function missionFail(){ save.record=Math.max(save.record,Math.floor(game.score)); persist(); $('gameOverTitle').textContent='Корабль уничтожен'; $('gameOverBody').textContent=`Счёт: ${Math.floor(game.score)} · Заработано: ${Math.floor(game.missionReward)} кредитов.`; ui.gameOver.classList.remove('hidden'); game.mode='gameover'; }
+$('retryBtn').onclick=()=>{ ui.gameOver.classList.add('hidden'); openHangar(); }
+function grantMoney(v){ save.money+=v; game.missionReward+=v; persist(); moneyBursts.push({x:W-110,y:40,text:'+'+v,life:1,max:1}); }
+function killEnemy(e){ if(e.dead) return; e.dead=true; const reward = Math.round(e.score*(1+.15*game.selectedShip)); grantMoney(reward); game.score += e.score; const chargeGain=e.isBoss?.28:(e.type==='elite'?.12:.05); game.starCharge=clamp(game.starCharge+chargeGain,0,1); for(let i=0;i<(e.isBoss?70:26);i++) particles.push({x:e.x,y:e.y,vx:Math.cos(rand(0,TAU))*rand(30,250),vy:Math.sin(rand(0,TAU))*rand(30,250),life:rand(.4,1.2),max:1.2,size:rand(2,e.isBoss?8:5),color:e.isBoss?'#e6f8ff':'#8cdcff'}); if(e.isBoss){ if(currentShipData().id===4){ missionVictory(true) } else missionVictory(false) } }
+function missionVictory(finalSector){ if(game.mode==='transition'||game.mode==='gameover') return; game.waveActive=false; game.pendingSpawns=0; save.record=Math.max(save.record,Math.floor(game.score)); save.sectorClears[game.selectedShip]=true; persist(); game.mode='transition'; game.transition={t:0,final:finalSector}; ui.objective.textContent='Звезда разгорается. Подготовка к гиперпрыжку.'; }
+function updateEnemies(dt){ for(const e of enemies){ if(e.dead) continue; e.hit=Math.max(0,e.hit-dt); const a=Math.atan2(player.y-e.y,player.x-e.x); let sp=e.speed; if(e.type==='drone'){e.vx=Math.cos(a)*sp; e.vy=Math.sin(a)*sp + Math.sin(game.t+e.x*.01)*20} else if(e.type==='interceptor'){ const burst=((Math.sin(game.t*3+e.x*.02)+1)/2>.7)?2.7:.8; e.vx=Math.cos(a)*sp*burst; e.vy=Math.sin(a)*sp*burst; } else if(e.type==='fighter'){ const d=dist(e,player), dir=d>280?1:-.4; e.vx=Math.cos(a)*sp*dir; e.vy=Math.sin(a)*sp*dir; } else if(e.type==='heavy'){ const d=dist(e,player), dir=d>340?1:-.3; e.vx=Math.cos(a)*sp*dir; e.vy=Math.sin(a)*sp*dir; } else if(e.type==='elite'){ const d=dist(e,player), dir=d>310?1:-.2; e.vx=Math.cos(a)*sp*dir+Math.cos(game.t*2+e.y*.01)*30; e.vy=Math.sin(a)*sp*dir+Math.sin(game.t*2+e.x*.01)*30; } else { if(e.x>W*.75) {e.vx=-sp*.7; e.vy=0}else{e.vx=Math.cos(game.t*.9)*46; e.vy=Math.sin(game.t*1.2)*28} }
+ e.x+=e.vx*dt; e.y+=e.vy*dt; e.y=clamp(e.y,70,H-70); e.angle=Math.atan2(e.vy||0,e.vx||-1); e.fireTimer-=dt; if(e.fireTimer<=0 && game.mode==='play'){ enemyFire(e); e.fireTimer=e.isBoss?.55: (e.type==='interceptor'?1.7:e.type==='drone'?1.5:e.type==='fighter'?1.25:e.type==='heavy'?1.6:1.1)} if(dist(e,player)<40+Math.max(e.asset.width,e.asset.height)*e.scale*.18){ hurtPlayer(e.damage); if(!e.isBoss) killEnemy(e); } if(e.hp<=0&&!e.dead) killEnemy(e) }
+ // separation so ships stop sitting on top of each other
+ for(let i=0;i<enemies.length;i++){ const a=enemies[i]; if(a.dead) continue; for(let j=i+1;j<enemies.length;j++){ const b=enemies[j]; if(b.dead) continue; const dx=b.x-a.x, dy=b.y-a.y; const d=Math.hypot(dx,dy)||0.001; const min=(Math.max(a.asset.width,a.asset.height)*a.scale + Math.max(b.asset.width,b.asset.height)*b.scale)*0.18 + 18; if(d<min){ const push=(min-d)*0.5; const nx=dx/d, ny=dy/d; if(!a.isBoss){ a.x-=nx*push; a.y-=ny*push; } if(!b.isBoss){ b.x+=nx*push; b.y+=ny*push; } } } }
+ enemies=enemies.filter(e=>!e.dead); }
+function enemyFire(e){ const a=Math.atan2(player.y-e.y,player.x-e.x); const shots=e.isBoss?9:(e.type==='heavy'?3:e.type==='elite'?4:2); for(let i=0;i<shots;i++){ const aa=a+(i-(shots-1)/2)*(e.isBoss?.11:.12); enemyBullets.push({x:e.x,y:e.y,vx:Math.cos(aa)*(e.isBoss?260:210),vy:Math.sin(aa)*(e.isBoss?260:210),r:e.isBoss?7:5,life:6,damage:e.damage*.55,color:e.isBoss?'#d9f6ff':'#98d9ff'}) } }
+function updateBullets(dt){ for(const b of bullets){ if(b.homing&&b.target&&!b.target.dead){ const a=Math.atan2(b.target.y-b.y,b.target.x-b.x); b.vx=lerp(b.vx,Math.cos(a)*360,.14); b.vy=lerp(b.vy,Math.sin(a)*360,.14) } b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt; if(b.life<=0) b.dead=true }
+ for(const eb of enemyBullets){ eb.x+=eb.vx*dt; eb.y+=eb.vy*dt; eb.life-=dt; if(eb.life<=0) eb.dead=true; if(Math.hypot(eb.x-player.x,eb.y-player.y)<eb.r+20){ eb.dead=true; hurtPlayer(eb.damage) } }
+ for(const b of bullets){ if(b.dead) continue; for(const e of enemies){ if(e.dead) continue; const rad=Math.max(e.asset.width,e.asset.height)*e.scale*.18; if(Math.hypot(b.x-e.x,b.y-e.y)<rad+b.r){ e.hp-=b.damage*(player.boost>0?1.8:1); e.hit=.12; if(b.pierce>0) b.pierce--; else b.dead=true; break; } } }
+ bullets=bullets.filter(b=>!b.dead&&b.x>-100&&b.x<W+100&&b.y>-100&&b.y<H+100); enemyBullets=enemyBullets.filter(b=>!b.dead&&b.x>-120&&b.x<W+120&&b.y>-120&&b.y<H+120) }
+function updateParticles(dt){ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.985;p.vy*=.985;p.life-=dt} particles=particles.filter(p=>p.life>0); for(const m of moneyBursts){m.y-=22*dt;m.life-=dt} moneyBursts=moneyBursts.filter(m=>m.life>0)}
+function updateStars(dt){for(const s of stars){s.x-= (20+s.z*32)*dt; if(s.x<-3){s.x=W+3;s.y=Math.random()*H}}}
+function checkWaveEnd(){
+ if(game.mode!=='play' || !game.waveActive) return;
+ if(game.pendingSpawns>0 || enemies.length>0) return;
+ game.waveActive=false;
+ const ship=currentShipData();
+ if(game.wave<ship.missionWaves){
+   game.mode='message';
+   openMessage(`Волна ${game.wave} очищена`,`Звезда ${ship.sector.split(' ')[0]} заметно усилила сияние. Следующая волна будет злее.`, 'Прогресс', ()=>startNextWave());
+ } else {
+   // Обычно финал запускается убийством босса. Это запасной выход на случай, если он не появился.
+   missionVictory(ship.id===4);
+ }
+}
+function update(dt){ if(!game) return; game.t+=dt; updateStars(dt); if(game.mode==='play'){ updatePlayer(dt); updateEnemies(dt); updateBullets(dt); updateParticles(dt); checkWaveEnd() } else if(game.mode==='transition' && game.transition){ game.transition.t+=dt; game.starCharge=clamp(game.starCharge+dt*.5,0,1); player.x+=160*dt; player.vx=320; updateParticles(dt); if(game.transition.t>2.4){ const final=game.transition.final; const ship=currentShipData(); save.record=Math.max(save.record,Math.floor(game.score)); persist(); $('gameOverTitle').textContent=final?'Финальный сектор очищен':'Миссия успешно завершена'; $('gameOverBody').textContent=`${ship.name} завершил сектор ${ship.sector}. Заработано: ${Math.floor(game.missionReward)} кредитов. ${final?'Финальный босс уничтожен.':''}`; ui.gameOver.classList.remove('hidden'); game.mode='gameover'; } } }
+function drawBg(){ const ship=currentShipData(); const [c1,c2,c3]=ship.theme; const g=ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,c1); g.addColorStop(.45,c2); g.addColorStop(1,c3); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); for(const s of stars){ ctx.globalAlpha=.22+s.z*.52; ctx.fillStyle='#fff'; ctx.fillRect(s.x,s.y,s.s,s.s*(1+s.z)); } ctx.globalAlpha=1;
+ // nebula
+ const rg=ctx.createRadialGradient(W*.72,H*.28,40,W*.78,H*.24,Math.max(W,H)*.55); rg.addColorStop(0,'rgba(255,255,255,.08)'); rg.addColorStop(.35,'rgba(125,175,255,.05)'); rg.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=rg; ctx.fillRect(0,0,W,H);
+ drawStar();
+}
+function drawStar(){ const ship=currentShipData(); const img=assets[ship.star]; const size=Math.max(W,H)*(ship.id===1?.54:ship.id===2?.58:ship.id===3?.58:.56); const x=W*.77-size*.45, y=H*.17-size*.42; const glow=game.starCharge||.12; ctx.save(); ctx.globalCompositeOperation='screen'; ctx.globalAlpha=.24+.42*glow; if('filter' in ctx) ctx.filter=`blur(${8+glow*18}px)`; ctx.drawImage(img,x,y,size,size*(img.height/img.width)); if('filter' in ctx) ctx.filter='none'; ctx.globalAlpha=.20+.55*glow; ctx.drawImage(img,x,y,size,size*(img.height/img.width)); // flare arcs
+ const cx=x+size*.5, cy=y+size*.5, r=size*.34; for(let i=0;i<6;i++){ ctx.strokeStyle=`rgba(${ship.id===3?'255,140,150':'170,220,255'},${.08+.13*glow})`; ctx.lineWidth=2+glow*3; ctx.beginPath(); ctx.arc(cx,cy,r+18*i/6, game.t*.7+i, game.t*.7+i+1.5); ctx.stroke(); }
+ ctx.restore(); }
+function drawPlayer(){ if(!player) return; ctx.save(); ctx.translate(player.x,player.y); ctx.rotate(player.angle + Math.PI); const img=player.sprite,w=img.width*player.scale,h=img.height*player.scale; // player sprites are authored facing left, so rotate 180°
+ ctx.fillStyle='rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,h*.08,w*.34,h*.14,0,0,TAU); ctx.fill(); // engines on the right (rear)
+ const thr=18+Math.sin(game.t*20)*4 + (player.boost>0?10:0); ctx.globalCompositeOperation='screen'; ctx.fillStyle=player.boost>0?'rgba(255,245,180,.85)':'rgba(95,214,255,.82)'; ctx.beginPath(); ctx.ellipse(w*.42,0,thr*1.3,thr*.52,0,0,TAU); ctx.fill(); ctx.globalCompositeOperation='source-over'; if(player.invuln>0){ctx.globalAlpha=.7} ctx.drawImage(img,-w/2,-h/2,w,h); if(player.shield>0){ ctx.globalAlpha=.18+.14*(player.shield/player.stats.maxShield); ctx.strokeStyle='#71e5ff'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(0,0,w*.42,h*.30,0,0,TAU); ctx.stroke(); } ctx.restore(); }
+function drawEnemy(e){ const img=e.asset,w=img.width*e.scale,h=img.height*e.scale; ctx.save(); ctx.translate(e.x,e.y); ctx.rotate(e.angle + Math.PI/2); // enemy refs face upward natively
+ ctx.fillStyle=e.isBoss?'rgba(0,0,0,.36)':'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(0,h*.10,w*.34,h*.15,0,0,TAU); ctx.fill(); if(e.hit>0){ctx.globalAlpha=.8+.2*Math.sin(game.t*40)} if('filter' in ctx){ ctx.filter='drop-shadow(0 4px 8px rgba(0,0,0,.28))'; } ctx.drawImage(img,-w/2,-h/2,w,h); if('filter' in ctx){ ctx.filter='none'; } if(e.isBoss){ const bw=Math.min(540,W*.46), bx=W/2-bw/2, by=22; ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(bx,by,bw,10); ctx.fillStyle='#dff7ff'; ctx.fillRect(bx,by,bw*(e.hp/e.maxHp),10); } ctx.restore(); }
+function drawProjectiles(){ for(const b of bullets){ ctx.strokeStyle=b.color; ctx.shadowColor=b.color; ctx.shadowBlur=12; ctx.lineWidth=b.homing?4:3; ctx.beginPath(); ctx.moveTo(b.x-b.vx*.02,b.y-b.vy*.02); ctx.lineTo(b.x,b.y); ctx.stroke() } for(const b of enemyBullets){ ctx.fillStyle=b.color; ctx.shadowColor=b.color; ctx.shadowBlur=14; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill() } ctx.shadowBlur=0; }
+function drawParticles(){ for(const p of particles){ const a=p.life/(p.max||1); ctx.globalAlpha=a; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(.8,p.size*a),0,TAU); ctx.fill() } ctx.globalAlpha=1; }
+function drawMoneyBursts(){ for(const m of moneyBursts){ ctx.globalAlpha=m.life/m.max; ctx.fillStyle='#9af7c7'; ctx.font='bold 18px Inter, sans-serif'; ctx.fillText(m.text,m.x,m.y) } ctx.globalAlpha=1 }
+function drawTransition(){ if(!(game.mode==='transition'&&game.transition)) return; const t=Math.min(1,game.transition.t/2.4); for(let i=0;i<90;i++){ const x=lerp(player.x,W+220,t)-i*20, y=player.y+Math.sin(i*.18+game.t*9)*22*(1-t); ctx.strokeStyle=`rgba(160,220,255,${.08+.65*t})`; ctx.lineWidth=2+6*t; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+160*t,y); ctx.stroke() } }
+function render(){ if(!game) return; drawBg(); drawProjectiles(); enemies.slice().sort((a,b)=>a.y-b.y).forEach(drawEnemy); drawParticles(); drawPlayer(); drawMoneyBursts(); drawTransition(); updateUI() }
+function updateUI(){ const s=currentShipData(); ui.money.textContent=Math.floor(save.money); ui.shipLevel.textContent=s.roman; ui.sector.textContent=s.id; ui.wave.textContent=Math.max(1,game.wave||1); ui.score.textContent=Math.floor(game.score||0); ui.record.textContent=Math.floor(save.record||0); ui.sectorName.textContent=s.sector; ui.hpFill.style.width=((player?player.hp/player.stats.maxHp:0)*100)+'%'; ui.shieldFill.style.width=((player?player.shield/player.stats.maxShield:0)*100)+'%'; ui.specialFill.style.width=(player&&player.stats.specialUnlocked ? (100-(player.abilityCd/player.abilityMax*100)) : 0)+'%'; ui.hpText.textContent=player?Math.ceil(player.hp):'—'; ui.shieldText.textContent=player?Math.ceil(player.shield):'—'; ui.specialText.textContent=player?(player.stats.specialUnlocked ? Math.round(100-(player.abilityCd/player.abilityMax*100))+'%' : 'locked'):'—'; ui.status.textContent=game.status||'' }
+let last=performance.now(); function loop(now){ const dt=Math.min(.033,(now-last)/1000); last=now; update(dt); render(); requestAnimationFrame(loop) }
+(async function init(){ try{ await bootAssets(); game=makeGame(); resetWorld(); spawnPlayer(); renderHangar(); openHangar(); requestAnimationFrame(loop) }catch(err){ console.error(err); document.body.innerHTML='<div style="padding:24px;color:white;font-family:sans-serif">Ошибка загрузки ассетов. Открой HTML рядом с папкой assets.</div>' } })();
+})();</script></body></html>
